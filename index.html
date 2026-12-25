@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hanzi írásjáték</title>
+<meta name="theme-color" content="#7A1224">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script src="strokes-1.js"></script>
+<script src="strokes-2.js"></script>
+<script src="strokes-3.js"></script>
+<script src="strokes-4.js"></script>
+<script src="strokes-5.js"></script>
+<script src="strokes-6.js"></script>
+<script src="strokes-7.js"></script>
+<script src="strokes-8.js"></script>
+<script src="strokes-9.js"></script>
+<script src="strokes-10.js"></script>
+<script src="strokes-11.js"></script>
+<script src="strokes-12.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1>Hanzi írásjáték</h1>
+  <div class="filters">
+    <label>Szint:
+      <select id="level">
+        <option value="">mind</option>
+        <option value="0">0</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+      </select>
+    </label>
+    <label class="chk"><input type="checkbox" id="onlyNew"> Csak a ma még nem gyakorolt</label>
+    <label class="chk"><input type="radio" name="order" value="rand" checked> Véletlen</label>
+    <label class="chk"><input type="radio" name="order" value="seq"> Sorban</label>
+    <label class="chk"><input type="checkbox" id="gridChk" checked> Rács</label>
+    <span class="seg">
+      <button id="stKai" class="on" type="button">Szögletes</button>
+      <button id="stRounded" type="button">Lekerekített</button>
+    </span>
+  </div>
+</header>
+
+<main>
+  <section id="play">
+    <div id="target">永</div>
+    <svg id="board" viewBox="0 0 1024 1024" touch-action="none">
+      <g id="grid"></g>
+      <g id="ghost"></g>
+      <g id="ink"></g>
+      <g id="fx"></g>
+      <path id="live" d="" fill="none"></path>
+    </svg>
+    <div id="status">Húzd az ujjaddal a következő vonalat!</div>
+    <div class="btns">
+      <button id="hint" type="button">Elakadtam</button>
+      <button id="skip" type="button">Ugrás</button>
+      <button id="reset" type="button">Újra</button>
+    </div>
+    <div id="done" hidden>
+      <div id="answer"></div>
+      <button id="tts" type="button" title="Kiejtés">&#128266;</button>
+      <button id="next" type="button">Következő</button>
+    </div>
+    <p id="progress"></p>
+  </section>
+
+  <section id="lesson">
+    <h2>Hogyan épülnek fel a vonalak?</h2>
+    <p>„A kínai karakterek vonalakból épülnek fel, és minden vonalnak megvan a maga neve,
+    iránya és sorrendje. Az alap vonástípusok: a pont (点, balról jobbra lefelé), a vízszintes
+    vonal (横, balról jobbra), a függőleges vonal (竖, fentről lefelé), a balra dőlt vonal (撇,
+    jobbról balra lefelé), a jobbra dőlt vonal (捺, balról jobbra lefelé), a horog (钩, valamelyik
+    végén visszahajló) és a fordított dőlés (提, balról jobbra felfelé). A sorrend nem önkényes:
+    néhány egyszerű szabály vezérel minden karaktert. Fentről lefelé, balról jobbra írunk. Ha két
+    vízszintes vonal közé függőleges ékelődik, a vízszintesek előbb jönnek (mint a 十-nél).
+    A keretet belülről zárjuk: a 疊 záró vonala mindig utolsó, mint a 国 utolsó vízszintes vonala.
+    A bal oldali függőleges hamarabb készül, mint a jobb oldali (门). A középső tengely megelőzi a
+    két oldalt (小, 水). Ha ezeket a szabályokat ismered, egy sosem látott karakernél is ki tudod
+    találni az írás sorrendjét — és ez a cél: nem bemagolni egyenként, hanem meglátni a rendszert.”</p>
+
+    <h3>Példák – koppints, és nézd meg a sorrendet</h3>
+    <div class="examples">
+      <button data-demo="口" type="button">口</button>
+      <button data-demo="十" type="button">十</button>
+      <button data-demo="人" type="button">人</button>
+      <button data-demo="国" type="button">国</button>
+      <button data-demo="你" type="button">你</button>
+      <button data-demo="永" type="button">永</button>
+    </div>
+    <svg id="demo" viewBox="0 0 1024 1024"></svg>
+
+    <h3>A 永 – a nyolc alapvonás</h3>
+    <p>A 永 (yǒng, „örök”) karaktere egyetlen képben tartalmazza a klasszikus nyolc
+    alapvonástípust – ezért évszázadok óta ezzel tanítják az írásrendet. A fenti gombokkal
+    végigjátszhatod a vonalait.</p>
+  </section>
+</main>
+<script src="hsk.js"></script>
+<script src="game.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js'); });
+}
+</script>
+</body>
+</html>
