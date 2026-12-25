@@ -22,6 +22,35 @@
         [[532, 441], [551, 399], [568, 378], [678, 259], [750, 194], [801, 163], [954, 145]]]
   };
 
+  // ---- y-fordítás ------------------------------------------------------
+  // A hanzi-writer-data koordinátái bal alsó origósak, y felfelé nő
+  // (pl. 中 4. vonása: [449,823] -> [499,-10], vagyis fentről lefelé),
+  // míg a mi SVG-nk (viewBox "0 0 1024 1024") y-lefelé. A hanzi-writer is
+  // explicit tükrözéssel rajzol: translate(x, height-y) scale(s, -s).
+  // Ezért minden karakteradatot betöltéskor normalizálunk:
+  //   * mediánok: számszerű flip, y' = 1024 - y
+  //   * kontúr (s) path-ok: flip-matrix a <path> elemen
+  // Az adatfájlokhoz (strokes-*.js) nem nyúlunk.
+  var FLIP = 'matrix(1 0 0 -1 0 1024)';
+  var NORM = {};
+  function flipMedians(m) {
+    return (m || []).map(function (stroke) {
+      return stroke.map(function (p) { return [p[0], 1024 - p[1]]; });
+    });
+  }
+  function flipChar(d) {
+    return (d && d.m) ? { s: d.s, m: flipMedians(d.m) } : null;
+  }
+  function getChar(ch) {
+    if (!ch) return null;
+    if (!Object.prototype.hasOwnProperty.call(NORM, ch)) {
+      NORM[ch] = flipChar(window.STROKES && window.STROKES[ch]);
+    }
+    return NORM[ch];
+  }
+  // beágyazott demó ugyanebből az adatból, ugyanígy fordítva
+  var YONG_F = flipChar(YONG);
+
   function today() {
     var d = new Date();
     return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
@@ -97,7 +126,10 @@
         'stroke-linecap': 'round', 'stroke-linejoin': 'round'
       });
     } else {
-      el = svgEl('path', { d: data.s[idx], fill: mode === 'guide' ? '#e8d9dc' : '#221111' });
+      el = svgEl('path', {
+        d: data.s[idx], fill: mode === 'guide' ? '#e8d9dc' : '#221111',
+        transform: FLIP
+      });
     }
     group.appendChild(el);
     return el;
@@ -105,7 +137,8 @@
 
   function loadChar(ch) {
     cur = ch; strokeIdx = 0; hintStep = 0; drawn = [];
-    var data = window.STROKES[ch];
+    var data = getChar(ch);
+    if (!data) return;
     $('#target').textContent = ch;
     $('#done').hidden = true;
     $('#status').textContent = 'Húzd az ujjaddal a következő vonalat! (' + data.m.length + ' vonás)';
@@ -136,12 +169,18 @@
     if (d(pts[0], med[0]) > TOL) return 'Nem ott kezdődik, ahol kell – nézd meg a piros jelzést!';
     if (d(pts[pts.length - 1], med[med.length - 1]) > TOL) return 'Nem ott végződik, ahol kell!';
     // irány: a medián mentén haladjunk előre
-    var ok = 0;
+    // (1) rácsapódási arány – ugrások kiszűrése; (2) nettó haladás az medián index mentén,
+    // mert az (1) önmagában a rövid vonalaknál a visszafelé rajzolást is elfogadná.
+    var ok = 0, fwd = 0, back = 0;
     for (var i = 1; i < pts.length; i++) {
       var pi = nearestIdx(pts[i - 1], med), qi = nearestIdx(pts[i], med);
       if (qi >= pi - 1) ok++;
+      if (qi > pi) fwd++;
+      else if (qi < pi) back++;
     }
     if (ok / (pts.length - 1) < 0.7) return 'Fordítva húztad – figyeld a nyíl irányát!';
+    var i0 = nearestIdx(pts[0], med), iN = nearestIdx(pts[pts.length - 1], med);
+    if (iN < i0 || (iN === i0 && back > fwd)) return 'Fordítva húztad – figyeld a nyíl irányát!';
     return null;
   }
   function nearestIdx(p, med) {
@@ -180,7 +219,7 @@
   }
 
   function finishStroke() {
-    var data = window.STROKES[cur];
+    var data = getChar(cur);
     if (!data) return;
     var err = checkStroke(pts, data.m[strokeIdx]);
     pts = [];
@@ -216,7 +255,7 @@
 
   // ---- „Elakadtam”: 1. lépés a következő vonal mozgó nyíllal, 2. a teljes sorrend animáció ----
   function hint() {
-    var data = window.STROKES[cur];
+    var data = getChar(cur);
     if (!data) return;
     $('#fx').innerHTML = '';
     if (hintStep === 0) {
@@ -267,7 +306,7 @@
   function demo(ch) {
     var svg = $('#demo');
     svg.innerHTML = '';
-    var data = ch === '永' ? YONG : window.STROKES[ch];
+    var data = ch === '永' ? YONG_F : getChar(ch);
     if (!data) { svg.textContent = 'Nincs adat ehhez a karakterhez.'; return; }
     for (var i = 0; i < data.m.length; i++) {
       (function (i) {
