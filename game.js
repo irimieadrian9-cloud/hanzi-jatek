@@ -27,29 +27,78 @@
   // (pl. 中 4. vonása: [449,823] -> [499,-10], vagyis fentről lefelé),
   // míg a mi SVG-nk (viewBox "0 0 1024 1024") y-lefelé. A hanzi-writer is
   // explicit tükrözéssel rajzol: translate(x, height-y) scale(s, -s).
-  // Ezért minden karakteradatot betöltéskor normalizálunk:
-  //   * mediánok: számszerű flip, y' = 1024 - y
-  //   * kontúr (s) path-ok: flip-matrix a <path> elemen
+  // Ezért minden karakteradatot betöltéskor normalizálunk + illesztünk:
+  //   * mediánok: számszerű y-fordítás + skála + középzárás (getChar/fitChar)
+  //   * kontúr (s) path-ok: ugyanez a transzformáció a <path> elemen (data.t)
   // Az adatfájlokhoz (strokes-*.js) nem nyúlunk.
-  var FLIP = 'matrix(1 0 0 -1 0 1024)';
+  //
+  // 2. javítás – karakterenkénti határolódoboz-illesztés:
+  // a nyers adat SOK karakternél kilóg a [0,1024] dobozból (mérés: 665-ből 525
+  // karakternek van koordinátája 0 alatt vagy 1024 fölött; legdurvább: 拿, y=-100),
+  // ráadásul nincs skálázás, így egyes karakterek a keret széléről lelógnak.
+  // Ezért minden karaktert a saját bbox-ához igazítunk: y-fordítás (y' = 1024 - y)
+  // + arányos skálázás + középre zárás, úgy, hogy a geometrián kívül még a
+  // vonalvastagság/nyíl (EDGE px) és a PAD (~5%) belső margó is elférjen.
+  // Ugyanezt a transzformációt kapja MINDEN medián is (getChar), így a checkStroke
+  // ujjpontjai és a mediánok egy térben maradnak.
+  var PAD = 51;      // ~5% belső margó (1024 * 0.05)
+  var EDGE = 34;     // fél vonalvastagság (62/2) + a hint nyíl sugara
   var NORM = {};
-  function flipMedians(m) {
-    return (m || []).map(function (stroke) {
-      return stroke.map(function (p) { return [p[0], 1024 - p[1]]; });
-    });
+  function pathNums(dstr) {
+    var a = dstr.match(/-?\d+(?:\.\d+)?/g) || [], out = [];
+    for (var i = 0; i < a.length; i++) out.push(parseFloat(a[i]));
+    return out;
   }
-  function flipChar(d) {
-    return (d && d.m) ? { s: d.s, m: flipMedians(d.m) } : null;
+  // nyers (y-up) adat -> illesztett (y-down, [PAD, 1024-PAD] belüli) adat
+  function fitChar(d) {
+    if (!d || !d.m) return null;
+    var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    var i, j, p, v;
+    for (i = 0; i < d.m.length; i++) {
+      for (j = 0; j < d.m[i].length; j++) {
+        p = d.m[i][j];
+        if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0];
+        if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1];
+      }
+    }
+    for (i = 0; i < (d.s || []).length; i++) {
+      v = pathNums(d.s[i]);
+      for (j = 0; j + 1 < v.length; j += 2) {
+        if (v[j] < x0) x0 = v[j]; if (v[j] > x1) x1 = v[j];
+        if (v[j + 1] < y0) y0 = v[j + 1]; if (v[j + 1] > y1) y1 = v[j + 1];
+      }
+    }
+    if (!(x1 > x0)) { x0 = 0; x1 = 1024; }
+    if (!(y1 > y0)) { y0 = 0; y1 = 1024; }
+    var inner = 1024 - 2 * PAD;                       // használható oldalhossz
+    var k = Math.min((inner - 2 * EDGE) / (x1 - x0),
+                     (inner - 2 * EDGE) / (y1 - y0)); // arányos skála (kétfelé)
+    if (!(k > 0)) k = 1;
+    var tx = 512 - k * (x0 + x1) / 2;                 // vízszintesen középre
+    var ty = 512 + k * (y0 + y1) / 2;                 // y-fordítás + középre
+    var m = [];
+    for (i = 0; i < d.m.length; i++) {
+      var st = [];
+      for (j = 0; j < d.m[i].length; j++) {
+        p = d.m[i][j];
+        st.push([k * p[0] + tx, ty - k * p[1]]);      // y' = ty - k*y  (y-down)
+      }
+      m.push(st);
+    }
+    return { s: d.s, m: m, k: k, tx: tx, ty: ty,
+             t: 'matrix(' + k + ' 0 0 ' + (-k) + ' ' + tx + ' ' + ty + ')' };
   }
+  // régi név, a y-fordítást is beleértve (a y-flip a matrix d eleme: -k)
+  function flipChar(d) { return fitChar(d); }
   function getChar(ch) {
     if (!ch) return null;
     if (!Object.prototype.hasOwnProperty.call(NORM, ch)) {
-      NORM[ch] = flipChar(window.STROKES && window.STROKES[ch]);
+      NORM[ch] = fitChar(window.STROKES && window.STROKES[ch]);
     }
     return NORM[ch];
   }
-  // beágyazott demó ugyanebből az adatból, ugyanígy fordítva
-  var YONG_F = flipChar(YONG);
+  // beágyazott demó ugyanebből az adatból, ugyanígy illesztve
+  var YONG_F = fitChar(YONG);
 
   function today() {
     var d = new Date();
@@ -128,7 +177,7 @@
     } else {
       el = svgEl('path', {
         d: data.s[idx], fill: mode === 'guide' ? '#e8d9dc' : '#221111',
-        transform: FLIP
+        transform: data.t
       });
     }
     group.appendChild(el);
@@ -169,18 +218,24 @@
     if (d(pts[0], med[0]) > TOL) return 'Nem ott kezdődik, ahol kell – nézd meg a piros jelzést!';
     if (d(pts[pts.length - 1], med[med.length - 1]) > TOL) return 'Nem ott végződik, ahol kell!';
     // irány: a medián mentén haladjunk előre
-    // (1) rácsapódási arány – ugrások kiszűrése; (2) nettó haladás az medián index mentén,
-    // mert az (1) önmagában a rövid vonalaknál a visszafelé rajzolást is elfogadná.
-    var ok = 0, fwd = 0, back = 0;
+    // (1) rácsapódási arány – ugrások kiszűrése; (2) átlagos haladás a medián
+    // index mentén, mert az (1) önmagában a rövid vonalaknál a visszafelé
+    // rajzolást is elfogadná.
+    var ok = 0;
     for (var i = 1; i < pts.length; i++) {
       var pi = nearestIdx(pts[i - 1], med), qi = nearestIdx(pts[i], med);
       if (qi >= pi - 1) ok++;
-      if (qi > pi) fwd++;
-      else if (qi < pi) back++;
     }
     if (ok / (pts.length - 1) < 0.7) return 'Fordítva húztad – figyeld a nyíl irányát!';
-    var i0 = nearestIdx(pts[0], med), iN = nearestIdx(pts[pts.length - 1], med);
-    if (iN < i0 || (iN === i0 && back > fwd)) return 'Fordítva húztad – figyeld a nyíl irányát!';
+    // Irányteszt: a pontok első és utolsó harmadának átlagos medián-indexe.
+    // (A régi iN<i0 + back>fwd teszt zajos, rövid vonalnál – pl. a 永 pontja –
+    //  hamisan utasította a JÓL húzott vonalat; az átlag robusztusabb.)
+    var h = Math.max(2, Math.floor(pts.length / 3)), a = 0, b = 0;
+    for (var q = 0; q < h; q++) {
+      a += nearestIdx(pts[q], med);
+      b += nearestIdx(pts[pts.length - 1 - q], med);
+    }
+    if (b / h < a / h - 0.25) return 'Fordítva húztad – figyeld a nyíl irányát!';
     return null;
   }
   function nearestIdx(p, med) {
