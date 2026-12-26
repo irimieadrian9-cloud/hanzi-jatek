@@ -38,6 +38,17 @@ main { max-width: 640px; margin: 0 auto; padding: 12px; }
   background: var(--paper); border: 1px solid var(--grid); border-radius: 10px;
   touch-action: none; display: block; margin: 0 auto;
 }
+/* A húzás közbeni (élő) vonal: a #live path-nak eddig nem volt stroke-ja
+   (az SVG alapértéke none), így nem látszott, amit írunk. A vastagság a
+   nézeti mérethez igazodik (a fitChar EDGE=34 ≈ a kaishu path vonalvastagsága). */
+#live {
+  fill: none; stroke: var(--ink); stroke-width: 54;
+  stroke-linecap: round; stroke-linejoin: round;
+  opacity: .9; pointer-events: none;
+}
+/* a soron következő vezetővonal kezdőpontja: pulzáló pötty */
+#ghost .next-dot { animation: nextpulse 1.6s ease-in-out infinite; }
+@keyframes nextpulse { 50% { opacity: .35; } }
 #status { min-height: 1.5em; margin: 10px 0 6px; font-weight: 600; }
 #status.err { color: var(--red-2); animation: flash .45s ease 2; }
 #status.ok { color: #1d7a3c; }
@@ -45,7 +56,7 @@ main { max-width: 640px; margin: 0 auto; padding: 12px; }
 .btns, #done { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
 button {
   border: 0; border-radius: 10px; padding: 10px 16px; font-size: 15px;
-  background: var(--red); color: #fff; cursor: pointer;
+  background: var(--red); color: #fff; cursor: pointer; touch-action: manipulation;
 }
 button:active { transform: scale(.97); }
 #done[hidden] { display: none; }
@@ -53,7 +64,10 @@ button:active { transform: scale(.97); }
 #answer .p { font-weight: 700; color: var(--red); margin-right: 8px; }
 #progress { font-size: 12px; color: #7a6a6d; }
 #lesson { margin-top: 26px; background: var(--paper); border-radius: 12px; padding: 14px 16px; }
-#lesson h2 { font-size: 18px; margin: 0 0 8px; }
+#lesson summary { cursor: pointer; font-size: 18px; font-weight: 600; list-style: none; }
+#lesson summary::-webkit-details-marker { display: none; }
+#lesson summary::after { content: " ▾"; }
+#lesson[open] summary::after { content: " ▴"; }
 #lesson h3 { font-size: 15px; margin: 16px 0 6px; }
 #lesson p { font-size: 14px; line-height: 1.65; }
 .examples { display: flex; gap: 8px; flex-wrap: wrap; }
