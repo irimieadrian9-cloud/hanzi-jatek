@@ -170,14 +170,14 @@
     g.appendChild(svgEl('line', { x1: 4, y1: 512, x2: 1020, y2: 512, stroke: '#d9b8bf', 'stroke-width': 5, 'stroke-dasharray': '26 20' }));
   }
 
-  // mode: 'guide' (halvány), 'next' (a soron következő vonal, sötétebb), 'ink' (kész)
+  // mode: 'guide' (halvány vezető), 'ink' (kész vonal)
   function drawStrokeInto(group, data, idx, mode) {
-    var el, guide = mode === 'guide' || mode === 'next';
+    var el, guide = mode === 'guide';
     if (SETTINGS.style === 'rounded' || guide) {
       el = svgEl('path', {
         d: medianPath(data.m[idx]), fill: 'none',
-        stroke: mode === 'next' ? '#c9a6ae' : (mode === 'guide' ? '#e8d9dc' : '#221111'),
-        'stroke-width': mode === 'next' ? 50 : (mode === 'guide' ? 46 : 62),
+        stroke: mode === 'guide' ? '#e8d9dc' : '#221111',
+        'stroke-width': mode === 'guide' ? 46 : 62,
         'stroke-linecap': 'round', 'stroke-linejoin': 'round'
       });
     } else {
@@ -190,21 +190,13 @@
     return el;
   }
 
-  // a vezetővonalak: a soron következő vonal sötétebb, kezdőpontján pötty
+  // a vezetővonalak: mind ugyanolyan halvány (segítség csak az „Elakadtam")
   function paintGuide(data) {
     var g = $('#ghost');
     g.innerHTML = '';
     for (var i = 0; i < data.m.length; i++) {
-      drawStrokeInto(g, data, i, i === strokeIdx ? 'next' : 'guide');
+      drawStrokeInto(g, data, i, 'guide');
     }
-    if (strokeIdx < data.m.length) {
-      var p = data.m[strokeIdx][0];
-      g.appendChild(svgEl('circle', { cx: p[0], cy: p[1], r: 30, fill: '#a4243b', 'class': 'next-dot' }));
-    }
-  }
-
-  function nextText(data) {
-    return 'Következő vonal: ' + (strokeIdx + 1) + '/' + data.m.length;
   }
 
   function updateProgress() {
@@ -225,7 +217,7 @@
     cancelAnim();
     $('#target').textContent = ch;
     $('#done').hidden = true;
-    $('#status').textContent = nextText(data) + ' – húzd végig az ujjaddal!';
+    $('#status').textContent = 'Húzd végig az ujjaddal!';
     $('#status').className = '';
     $('#ink').innerHTML = '';
     paintGuide(data);
@@ -287,7 +279,7 @@
     if (!med || !med.length) return null;
     if (pts.length < 4) return 'Túl rövid vonal – húzd végig!';
     var mlen = polyLen(med), tol = strokeTol(med);
-    if (dist(pts[0], med[0]) > tol) return 'Nem ott kezdődik, ahol kell – nézd meg a piros jelzést!';
+    if (dist(pts[0], med[0]) > tol) return 'Nem ott kezdődik, ahol kell!';
     if (dist(pts[pts.length - 1], med[med.length - 1]) > tol) return 'Nem ott végződik, ahol kell!';
     // a megtett ívhossz a medián hosszához mérve – a félbehagyott vonal kiszűrése
     if (polyLen(pts) < LEN_RATIO * mlen) return 'Túl rövid vonal – húzd végig!';
@@ -402,7 +394,7 @@
       $('#status').textContent = 'Kész!';
       finishChar();
     } else {
-      $('#status').textContent = 'Jó! ' + nextText(data);
+      $('#status').textContent = 'Jó!';
     }
   }
 

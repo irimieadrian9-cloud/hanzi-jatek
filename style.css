@@ -46,9 +46,6 @@ main { max-width: 640px; margin: 0 auto; padding: 12px; }
   stroke-linecap: round; stroke-linejoin: round;
   opacity: .9; pointer-events: none;
 }
-/* a soron következő vezetővonal kezdőpontja: pulzáló pötty */
-#ghost .next-dot { animation: nextpulse 1.6s ease-in-out infinite; }
-@keyframes nextpulse { 50% { opacity: .35; } }
 #status { min-height: 1.5em; margin: 10px 0 6px; font-weight: 600; }
 #status.err { color: var(--red-2); animation: flash .45s ease 2; }
 #status.ok { color: #1d7a3c; }
