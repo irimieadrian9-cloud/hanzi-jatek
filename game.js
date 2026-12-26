@@ -136,6 +136,13 @@
         if (+e.l < +cur.l) cur.l = e.l;
       }
     });
+    // a karakter saját pinyinje és magyar jelentése (charinfo.js -> CHARINFO)
+    // felülírja a szóét; ha egy karakter nincs CHARINFO-ban, marad a szó-alapú érték
+    var info = window.CHARINFO || {};
+    Object.keys(INDEX).forEach(function (ch) {
+      var own = Object.prototype.hasOwnProperty.call(info, ch) ? info[ch] : null;
+      if (own) { INDEX[ch].p = own.p; INDEX[ch].m = own.m; }
+    });
   }
 
   function pool() {
